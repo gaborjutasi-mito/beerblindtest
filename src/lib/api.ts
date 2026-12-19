@@ -39,6 +39,10 @@ export const api = {
     rpc<{ complete: boolean }>('submit_answer', { p_player: player, p_secret: secret, p_round: round, p_answer: answer }),
   myAnswer: (player: string, secret: string, round: number) =>
     rpc<Answer>('my_answer', { p_player: player, p_secret: secret, p_round: round }),
+  adminAnswers: (code: string, token: string) =>
+    rpc<(Answer & { player_id: string; round: number })[]>('admin_answers', { p_code: code, p_token: token }),
+  myReview: (player: string, secret: string) =>
+    rpc<{ round: number; beer: Beer; answer: Beer }[]>('my_review', { p_player: player, p_secret: secret }),
   results: (code: string) =>
     rpc<{ ranking: RankRow[]; beers: (Beer & { idx: number })[] }>('public_results', { p_code: code }),
 

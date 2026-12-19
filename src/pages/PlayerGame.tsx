@@ -5,6 +5,7 @@ import { useGame } from '../lib/useGame'
 import { COUNTRIES, PROPS, ROUND_COLORS, TYPES, flagOf, propOn } from '../lib/data'
 import type { Answer, Beer, Game, RankRow } from '../lib/data'
 import { BeerCan, Confetti, Loading, Medal, Mug } from '../components/ui'
+import { MyReview } from '../components/Review'
 
 const norm = (s?: string) => (s ?? '').trim().toLowerCase()
 
@@ -150,11 +151,14 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
   )
 }
 
-function End({ code, game, me }: { code: string; game: Game; me: { player_id: string; name: string } }) {
+function End({ code, game, me }: { code: string; game: Game; me: { player_id: string; secret: string; name: string } }) {
   const [res, setRes] = useState<{ ranking: RankRow[]; beers: (Beer & { idx: number })[] } | null>(null)
+  const [review, setReview] = useState<{ round: number; beer: Beer; answer: Beer }[] | null>(null)
   useEffect(() => {
-    if (game.published) api.results(code).then(setRes).catch(() => {})
-  }, [code, game.published])
+    if (!game.published) return
+    api.results(code).then(setRes).catch(() => {})
+    api.myReview(me.player_id, me.secret).then(setReview).catch(() => {})
+  }, [code, game.published, me.player_id, me.secret])
   const mine = res?.ranking.find((p) => p.player_id === me.player_id)
   const titles = ['Aranyérem! Te vagy a sörmester', 'Ezüstérem, szép munka!', 'Bronzérem, dobogós lettél!']
 
@@ -190,6 +194,7 @@ function End({ code, game, me }: { code: string; game: Game; me: { player_id: st
               </div>
             ))}
           </div>
+          {review ? <MyReview config={game.config} rows={review} /> : (
           <div className="card">
             <div className="h2" style={{ fontSize: 17 }}>Ezeket kóstoltad</div>
             {res.beers.map((b) => {
@@ -203,6 +208,7 @@ function End({ code, game, me }: { code: string; game: Game; me: { player_id: st
               )
             })}
           </div>
+          )}
         </>
       )}
     </div>

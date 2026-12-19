@@ -21,7 +21,7 @@ Az admin jogosultság a játékot létrehozó eszköz böngészőjében tároló
 
 ### 1. Supabase
 1. Regisztrálj a https://supabase.com oldalon, és hozz létre egy új projektet (Free plan, régió: pl. Frankfurt).
-2. A projektben nyisd meg az **SQL Editor**t, és sorban futtasd (**Run**) a `supabase/migrations` mappa fájljait (0001, 0002, …).
+2. A projektben nyisd meg az **SQL Editor**t, és sorban futtasd (**Run**) a `supabase/migrations` mappa fájljait (0001, 0002, 0003, …).
 3. **Project Settings → API** alatt jegyezd fel a **Project URL**-t és az **anon public** kulcsot.
 
 ### 2. Vercel

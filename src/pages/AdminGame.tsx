@@ -4,8 +4,9 @@ import { QRCodeSVG } from 'qrcode.react'
 import { api, errorText, store } from '../lib/api'
 import { useGame } from '../lib/useGame'
 import { PROPS, ROUND_COLORS, flagOf, propOn } from '../lib/data'
-import type { Beer, RankRow } from '../lib/data'
+import type { Answer, Beer, RankRow } from '../lib/data'
 import { Check, Loading, Medal } from '../components/ui'
+import { AllReview } from '../components/Review'
 
 export default function AdminGame() {
   const code = (useParams().code ?? '').toUpperCase()
@@ -14,6 +15,7 @@ export default function AdminGame() {
   const { game, players, submitted, loading, missing } = useGame(code)
   const [beers, setBeers] = useState<(Beer & { idx: number })[]>([])
   const [ranking, setRanking] = useState<RankRow[]>([])
+  const [answers, setAnswers] = useState<(Answer & { player_id: string; round: number })[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -22,6 +24,7 @@ export default function AdminGame() {
   useEffect(() => {
     if (!token || !game) return
     api.adminGet(code, token).then((r) => { setBeers(r.beers); setRanking(r.ranking) }).catch((e) => setError(errorText(e)))
+    if (status === 'closed') api.adminAnswers(code, token).then(setAnswers).catch(() => {})
   }, [code, token, game, status, players.length])
 
   if (!token) return (
@@ -127,6 +130,10 @@ export default function AdminGame() {
         ))}
         {ranking.length === 0 && <p className="lead">Nem volt játékos.</p>}
       </div>
+      {ranking.length > 0 && beers.length > 0 && (
+        <AllReview config={game.config} beers={beers} answers={answers}
+          players={ranking.map((r) => ({ id: r.player_id, name: r.name }))} />
+      )}
       {error && <div className="err" role="alert">{error}</div>}
       <div className="spacer" />
       {game.published
