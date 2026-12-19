@@ -84,6 +84,8 @@ create policy submissions_read on public.submissions for select using (true);
 
 revoke all on public.game_secrets, public.beers, public.player_secrets, public.answers from anon, authenticated;
 revoke insert, update, delete on public.games, public.players, public.submissions from anon, authenticated;
+grant usage on schema public to anon, authenticated;
+grant select on public.games, public.players, public.submissions to anon, authenticated;
 
 -- Valós idejű értesítések (a törlések szűréséhez teljes replica identity kell)
 alter table public.submissions replica identity full;
