@@ -46,5 +46,14 @@ npm run dev
 - A Supabase ingyenes projektje egy hét inaktivitás után alvó módba kerül; ilyenkor a
   Supabase felületén egy kattintással újraindítható.
 
-## Sörlista
-A beépített ország/márka és típus lista a `src/lib/data.ts` fájlban van (a Beers.xlsx tisztított változata).
+## Sörlista és ízek
+A beépített ország/márka, típus és íz lista a `src/lib/data.ts` fájlban van (az Excel tisztított változata:
+`COUNTRIES`, `TYPES`, `FLAVORS`).
+
+## Ízek pontozása
+Az admin sörönként egy vagy több ízt jelöl ki a listából. A játékos látja, hány íze van az adott sörnek
+(pl. „Melyik 2 íz?”), és legfeljebb ennyit jelölhet be. Minden eltalált íz annyi pontot ér, amennyit az
+admin az „Ízek”-hez beállított (alapból 1), és egy találatnak számít. Mivel nem lehet több ízt jelölni,
+mint ahány a sörnek van, a „mindent bejelölök” stratégia nem működik.
+
+> Frissítéskor futtasd le a Supabase SQL Editorban a `0004_multi_flavor.sql` migrációt is.

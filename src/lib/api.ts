@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   not_published: 'Az eredmény még nincs megosztva.',
   last_round: 'Ez volt az utolsó sör.',
   beer_count: '2 és 10 közötti számú sört adj meg.',
+  too_many_flavors: 'Ennél a sörnél ennyi ízt nem jelölhetsz be.',
 }
 
 export function errorText(e: unknown): string {
