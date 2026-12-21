@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import { api, errorText, store } from '../lib/api'
 import { useGame } from '../lib/useGame'
-import { PROPS, ROUND_COLORS, flagOf, propOn } from '../lib/data'
+import { PROPS, ROUND_COLORS, propOn, propText } from '../lib/data'
 import type { Answer, Beer, RankRow } from '../lib/data'
 import { Check, Loading, Medal } from '../components/ui'
 import { AllReview } from '../components/Review'
@@ -42,7 +42,7 @@ export default function AdminGame() {
     setBusy(true); setError('')
     try { await fn() } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
-  const summary = `${game.beer_count} sör · ` + PROPS.filter((p) => propOn(game.config, p.key)).map((p) => `${p.label.toLowerCase()} ${game.config[p.key].pts} p`).join(', ')
+  const summary = `${game.beer_count} sör · ` + PROPS.filter((p) => propOn(game.config, p.key)).map((p) => `${p.label.toLowerCase()} ${game.config[p.key].pts} p${p.key === 'flavor' ? '/íz' : ''}`).join(', ')
 
   if (game.status === 'lobby') return (
     <div className="screen">
@@ -88,7 +88,7 @@ export default function AdminGame() {
           <div className="display" style={{ fontWeight: 700, fontSize: 120, lineHeight: 0.95, letterSpacing: -4 }}>{r}</div>
           <div style={{ fontWeight: 600, fontSize: 15 }}>Helyes válasz (csak te látod):</div>
           <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-            {beer ? PROPS.filter((p) => propOn(game.config, p.key)).map((p) => `${p.label}: ${p.key === 'country' ? flagOf(beer.country) + ' ' : ''}${beer[p.key] || '—'}`).join(' · ') : '…'}
+            {beer ? PROPS.filter((p) => propOn(game.config, p.key)).map((p) => `${p.label}: ${propText(beer, p.key) || '—'}`).join(' · ') : '…'}
           </div>
         </div>
         <div className="card" style={{ padding: 18 }}>

@@ -4,7 +4,7 @@ export const PROPS: { key: PropKey; label: string; question: string }[] = [
   { key: 'country', label: 'Ország', question: 'Melyik ország?' },
   { key: 'brand', label: 'Márka', question: 'Melyik márka?' },
   { key: 'type', label: 'Típus', question: 'Milyen típus?' },
-  { key: 'flavor', label: 'Íz', question: 'Milyen az íze?' },
+  { key: 'flavor', label: 'Ízek', question: 'Milyen ízek?' },
 ]
 
 export const COUNTRIES: { name: string; flag: string; brands: string[] }[] = [
@@ -15,12 +15,21 @@ export const COUNTRIES: { name: string; flag: string; brands: string[] }[] = [
   { name: 'Spanyolország', flag: '🇪🇸', brands: ['Estrella', 'Moritz', 'Alhambra', 'Cruzcampo', 'San Miguel'] },
   { name: 'Olaszország', flag: '🇮🇹', brands: ['Birra Moretti', 'Peroni', 'Ichnusa', 'Birra Messina', 'Poretti'] },
   { name: 'Japán', flag: '🇯🇵', brands: ['Asahi', 'Sapporo', 'Kirin Ichiban'] },
-  { name: 'Hollandia', flag: '🇳🇱', brands: ['Heineken', 'Bavaria', 'La Trappe', 'Amstel'] },
+  { name: 'Hollandia', flag: '🇳🇱', brands: ['Heineken', 'Bavaria', 'La Trappe', 'Amstel', 'Zundert'] },
   { name: 'Belgium', flag: '🇧🇪', brands: ['Leffe', 'Jupiler', 'Duvel', 'Westmalle', 'Barbar', 'Bush', 'Chimay', 'Kasteel'] },
-  { name: 'USA', flag: '🇺🇸', brands: ['Budweiser', 'Miller', 'Coors'] },
+  { name: 'USA', flag: '🇺🇸', brands: ['Budweiser', 'Miller', 'Coors', 'Bud Light', 'Michelob Ultra'] },
+  { name: 'Egyesült Királyság', flag: '🇬🇧', brands: ['Hobgoblin', "Fuller's", 'Newcastle', 'Guinness', 'BrewDog', "Tennent's", 'Belhaven', 'Iron Maiden'] },
 ]
 
-export const TYPES = ['Lager', 'Pils', 'Ale', 'IPA', 'APA', 'Stout', 'Porter', 'Sour', 'Brown lager', 'Belga', 'Märzen', 'Helles', 'Tripel']
+export const TYPES = ['Lager', 'Pils', 'Ale', 'IPA', 'APA', 'Stout', 'Porter', 'Sour', 'Brown lager', 'Belga', 'Märzen', 'Helles']
+
+/** Választható ízek (az Excel „Ízek” lapja). Az admin ezekből rendel többet egy sörhöz, a játékos ezekből tippel. */
+export const FLAVORS = [
+  'Csokoládé', 'Narancs', 'Méz', 'Karamell', 'Kókusz', 'Keksz', 'Szilva', 'Meggy', 'Mangó', 'Kávé', 'Fahéj',
+  'Chili', 'Vanília', 'Tonkabab', 'Barack', 'Málna', 'Gyömbér', 'Mogyoró', 'Mák', 'Lime', 'Mogyoróvaj',
+  'Makadámdió', 'Juharszirup', 'Trópusi gyümölcsök', 'Alma', 'Dió', 'Chai latte', 'Kardamom', 'Banán', 'Eper',
+  'Áfonya', 'Füge',
+]
 
 export const ROUND_COLORS = [
   { bg: '#F2A93B', fg: '#2A1A10' }, { bg: '#5A3A22', fg: '#fff' }, { bg: '#C8553D', fg: '#fff' }, { bg: '#8DB255', fg: '#2A1A10' },
@@ -32,7 +41,8 @@ export const MEDALS = ['/img/medal-gold.png', '/img/medal-silver.png', '/img/med
 
 export type PropCfg = { on: boolean; pts: number }
 export type GameConfig = Record<PropKey, PropCfg> & { countryScope: 'game' | 'all' }
-export type Beer = { country: string; brand: string; type: string; flavor: string }
+/** flavor: több íz is tartozhat egy sörhöz (és egy tipphez) */
+export type Beer = { country: string; brand: string; type: string; flavor: string[] }
 export type Answer = Partial<Beer>
 
 export type Game = {
@@ -43,7 +53,8 @@ export type Game = {
   beer_count: number
   published: boolean
   config: GameConfig
-  options: { countries: string[] | null; flavors: string[] }
+  /** flavorCounts[i]: az (i+1). sör ízeinek száma, ennyit választhat a játékos */
+  options: { countries: string[] | null; flavorCounts?: number[] }
 }
 export type Player = { id: string; game_id: string; name: string; created_at: string }
 export type RankRow = { player_id: string; name: string; score: number; hits: number; possible: number; rank: number }
@@ -52,13 +63,13 @@ export const DEFAULT_CONFIG: GameConfig = {
   country: { on: true, pts: 2 },
   brand: { on: true, pts: 5 },
   type: { on: true, pts: 2 },
-  flavor: { on: true, pts: 3 },
+  flavor: { on: true, pts: 1 },
   countryScope: 'game',
 }
 
 export const DEFAULT_BEERS: Beer[] = [
-  { country: '', brand: '', type: '', flavor: '' },
-  { country: '', brand: '', type: '', flavor: '' },
+  { country: '', brand: '', type: '', flavor: [] },
+  { country: '', brand: '', type: '', flavor: [] },
 ]
 
 export function propOn(cfg: GameConfig, k: PropKey) {
@@ -67,4 +78,26 @@ export function propOn(cfg: GameConfig, k: PropKey) {
 
 export function flagOf(country: string) {
   return COUNTRIES.find((c) => c.name === country)?.flag ?? ''
+}
+
+const lc = (s: string) => s.trim().toLowerCase()
+
+/** Régi (szöveges) vagy hiányzó íz mezőből tömböt csinál. */
+export function asFlavors(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+  return typeof v === 'string' && v.trim() ? [v.trim()] : []
+}
+
+/** Hány tippelt íz szerepel a sör ízei között. */
+export function flavorHits(tip: unknown, right: unknown): number {
+  const r = new Set(asFlavors(right).map(lc))
+  return new Set(asFlavors(tip).map(lc).filter((x) => r.has(x))).size
+}
+
+/** Egy tulajdonság értéke megjelenítéshez (az ízeket vesszővel). */
+export function propText(b: Partial<Beer> | undefined, k: PropKey): string {
+  if (!b) return ''
+  if (k === 'flavor') return asFlavors(b.flavor).join(', ')
+  const v = b[k] ?? ''
+  return k === 'country' && v ? `${flagOf(v)} ${v}` : v
 }

@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, errorText, store } from '../lib/api'
 import { useGame } from '../lib/useGame'
-import { COUNTRIES, PROPS, ROUND_COLORS, TYPES, flagOf, propOn } from '../lib/data'
+import { COUNTRIES, FLAVORS, PROPS, ROUND_COLORS, TYPES, asFlavors, propOn, propText } from '../lib/data'
 import type { Answer, Beer, Game, RankRow } from '../lib/data'
 import { BeerCan, Confetti, Loading, Medal, Mug } from '../components/ui'
 import { MyReview } from '../components/Review'
-
-const norm = (s?: string) => (s ?? '').trim().toLowerCase()
 
 export default function PlayerGame() {
   const code = (useParams().code ?? '').toUpperCase()
@@ -92,8 +90,16 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
 
   const countries = game.options.countries ? COUNTRIES.filter((c) => game.options.countries!.includes(c.name)) : COUNTRIES
   const cSel = COUNTRIES.find((c) => c.name === ans.country)
-  const complete = PROPS.every((p) => !propOn(cfg, p.key) || !!ans[p.key])
+  // ennyi íze van a sörnek: a játékos legfeljebb ennyit jelölhet
+  const need = Math.max(1, game.options.flavorCounts?.[r - 1] ?? 1)
+  const myFlavors = asFlavors(ans.flavor)
+  const complete = PROPS.every((p) => !propOn(cfg, p.key) || (p.key === 'flavor' ? myFlavors.length >= need : !!ans[p.key]))
   const pts = (k: keyof Beer) => `${cfg[k].pts} pont`
+  function toggleFlavor(f: string) {
+    if (myFlavors.includes(f)) return update({ flavor: myFlavors.filter((x) => x !== f) })
+    // ha már megvan a keret, egy íz kiválasztásakor egyesével a legelső választás esik ki
+    update({ flavor: need === 1 ? [f] : [...myFlavors.slice(myFlavors.length >= need ? 1 : 0), f] })
+  }
 
   return (
     <div className="screen" style={{ gap: 18 }}>
@@ -137,8 +143,9 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
 
       {cfg.flavor.on && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>Milyen az íze?</h2><span className="small">{pts('flavor')}</span></div>
-          <div className="chips">{game.options.flavors.map((f) => <button key={f} type="button" className="chip" aria-pressed={norm(ans.flavor) === norm(f)} onClick={() => update({ flavor: f })}>{f}</button>)}</div>
+          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>{need > 1 ? `Melyik ${need} íz?` : 'Melyik íz?'}</h2><span className="small">{cfg.flavor.pts} pont / íz</span></div>
+          <div className="small" style={{ marginTop: -4 }}>{need > 1 ? `Ennek a sörnek ${need} íze van. Válassz ki ${need}-t (${myFlavors.length} / ${need}).` : 'Ennek a sörnek 1 íze van.'}</div>
+          <div className="chips">{FLAVORS.map((f) => <button key={f} type="button" className="chip" aria-pressed={myFlavors.includes(f)} onClick={() => toggleFlavor(f)}>{f}</button>)}</div>
         </section>
       )}
 
@@ -199,7 +206,7 @@ function End({ code, game, me }: { code: string; game: Game; me: { player_id: st
             <div className="h2" style={{ fontSize: 17 }}>Ezeket kóstoltad</div>
             {res.beers.map((b) => {
               const col = ROUND_COLORS[(b.idx - 1) % ROUND_COLORS.length]
-              const parts = PROPS.filter((p) => propOn(game.config, p.key)).map((p) => (p.key === 'country' ? `${flagOf(b.country)} ${b.country}` : b[p.key]))
+              const parts = PROPS.filter((p) => propOn(game.config, p.key)).map((p) => propText(b, p.key))
               return (
                 <div key={b.idx} className="row" style={{ alignItems: 'flex-start' }}>
                   <div className="display" style={{ width: 32, height: 32, flex: 'none', borderRadius: 10, background: col.bg, color: col.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 }}>{b.idx}</div>

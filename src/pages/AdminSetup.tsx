@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, errorText, store } from '../lib/api'
-import { COUNTRIES, DEFAULT_BEERS, DEFAULT_CONFIG, PROPS, ROUND_COLORS, TYPES, propOn } from '../lib/data'
+import { COUNTRIES, DEFAULT_BEERS, DEFAULT_CONFIG, FLAVORS, PROPS, ROUND_COLORS, TYPES, asFlavors, propOn } from '../lib/data'
 import type { Beer, GameConfig, PropKey } from '../lib/data'
 import { Toggle } from '../components/ui'
 
@@ -9,7 +9,9 @@ export default function AdminSetup() {
   const nav = useNavigate()
   const last = store.lastSetup()
   const [config, setConfig] = useState<GameConfig>(last?.config ?? DEFAULT_CONFIG)
-  const [beers, setBeers] = useState<Beer[]>(last?.beers ?? DEFAULT_BEERS)
+  // a korábban mentett beállításban az íz még szöveg lehetett: csak a listában szereplő ízeket tartjuk meg
+  const [beers, setBeers] = useState<Beer[]>(() =>
+    last?.beers?.map((b) => ({ ...b, flavor: asFlavors(b.flavor).filter((f) => FLAVORS.includes(f)) })) ?? DEFAULT_BEERS)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -20,18 +22,20 @@ export default function AdminSetup() {
       return next
     })
   const setBeer = (i: number, patch: Partial<Beer>) => setBeers((bs) => bs.map((b, j) => (j === i ? { ...b, ...patch } : b)))
+  const toggleFlavor = (i: number, f: string) => setBeers((bs) => bs.map((b, j) => (j !== i ? b
+    : { ...b, flavor: b.flavor.includes(f) ? b.flavor.filter((x) => x !== f) : [...b.flavor, f] })))
 
   async function start() {
     setError('')
     const active = PROPS.filter((p) => propOn(config, p.key))
     if (active.length === 0) return setError('Kapcsolj be legalább egy tulajdonságot, amit ki kell találni.')
-    const missing = beers.findIndex((b) => active.some((p) => !String(b[p.key] ?? '').trim()))
+    const missing = beers.findIndex((b) => active.some((p) => (p.key === 'flavor' ? b.flavor.length === 0 : !b[p.key].trim())))
     if (missing >= 0) return setError(`A(z) ${missing + 1}. sörnél tölts ki minden bekapcsolt mezőt.`)
     setBusy(true)
     try {
       const clean = beers.map((b) => ({
         country: config.country.on ? b.country : '', brand: propOn(config, 'brand') ? b.brand : '',
-        type: config.type.on ? b.type : '', flavor: config.flavor.on ? b.flavor.trim() : '',
+        type: config.type.on ? b.type : '', flavor: config.flavor.on ? b.flavor : [],
       }))
       const res = await api.createGame(config, clean)
       store.setAdminToken(res.code, res.admin_token)
@@ -122,18 +126,23 @@ export default function AdminSetup() {
                   </select>
                 </label>
               )}
-              {config.flavor.on && (
-                <label className="lbl">Íz
-                  <input className="fld" value={b.flavor} maxLength={60} onChange={(e) => setBeer(i, { flavor: e.target.value })} placeholder="pl. kesernyés" />
-                </label>
-              )}
             </div>
+            {config.flavor.on && (
+              <div className="lbl">
+                <div className="between"><span>Ízek</span><span>{b.flavor.length ? `${b.flavor.length} kiválasztva` : 'válassz egyet vagy többet'}</span></div>
+                <div className="chips" role="group" aria-label={`${i + 1}. sör ízei`}>
+                  {FLAVORS.map((f) => (
+                    <button key={f} type="button" className="chip sm" aria-pressed={b.flavor.includes(f)} onClick={() => toggleFlavor(i, f)}>{f}</button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )
       })}
 
       {beers.length < 10 && (
-        <button type="button" className="btn dashed" onClick={() => setBeers([...beers, { country: '', brand: '', type: '', flavor: '' }])}>+ Sör hozzáadása</button>
+        <button type="button" className="btn dashed" onClick={() => setBeers([...beers, { country: '', brand: '', type: '', flavor: [] }])}>+ Sör hozzáadása</button>
       )}
       {error && <div className="err" role="alert">{error}</div>}
       <div className="sticky">

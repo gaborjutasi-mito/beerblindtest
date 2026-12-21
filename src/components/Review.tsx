@@ -1,21 +1,32 @@
-import { PROPS, ROUND_COLORS, flagOf, propOn } from '../lib/data'
+import { PROPS, ROUND_COLORS, asFlavors, flavorHits, propOn, propText } from '../lib/data'
 import type { Beer, GameConfig, PropKey } from '../lib/data'
 
 const norm = (s?: string) => (s ?? '').trim().toLowerCase()
 const isHit = (a?: string, b?: string) => norm(a) !== '' && norm(a) === norm(b)
-const show = (k: PropKey, v?: string) => (v ? (k === 'country' ? `${flagOf(v)} ${v}` : v) : '–')
+const show = (b: Partial<Beer> | undefined, k: PropKey) => propText(b, k) || '–'
 
 function Num({ n }: { n: number }) {
   const col = ROUND_COLORS[(n - 1) % ROUND_COLORS.length]
   return <span className="tbl-num" style={{ background: col.bg, color: col.fg }}>{n}</span>
 }
 
-function Cell({ k, tip, right, showRight }: { k: PropKey; tip?: string; right?: string; showRight: boolean }) {
-  const ok = isHit(tip, right)
+function Cell({ k, tip, right, showRight }: { k: PropKey; tip?: Partial<Beer>; right?: Partial<Beer>; showRight: boolean }) {
+  if (k === 'flavor') {
+    const n = asFlavors(right?.flavor).length
+    const hits = flavorHits(tip?.flavor, right?.flavor)
+    const cls = hits === 0 ? 'miss' : hits >= n ? 'hit' : 'part'
+    return (
+      <td className={cls}>
+        <span className="mark" aria-label={`${hits} / ${n} íz talált`}>{hits === 0 ? '✗' : '✓'} {hits}/{n}</span> {show(tip, k)}
+        {hits < n && showRight && <div className="right">helyes: {show(right, k)}</div>}
+      </td>
+    )
+  }
+  const ok = isHit(tip?.[k], right?.[k])
   return (
     <td className={ok ? 'hit' : 'miss'}>
-      <span className="mark" aria-label={ok ? 'talált' : 'nem talált'}>{ok ? '✓' : '✗'}</span> {show(k, tip)}
-      {!ok && showRight && <div className="right">helyes: {show(k, right)}</div>}
+      <span className="mark" aria-label={ok ? 'talált' : 'nem talált'}>{ok ? '✓' : '✗'}</span> {show(tip, k)}
+      {!ok && showRight && <div className="right">helyes: {show(right, k)}</div>}
     </td>
   )
 }
@@ -33,7 +44,7 @@ export function MyReview({ config, rows }: { config: GameConfig; rows: { round: 
             {rows.map((r) => (
               <tr key={r.round}>
                 <td><Num n={r.round} /></td>
-                {props.map((p) => <Cell key={p.key} k={p.key} tip={r.answer[p.key]} right={r.beer[p.key]} showRight />)}
+                {props.map((p) => <Cell key={p.key} k={p.key} tip={r.answer} right={r.beer} showRight />)}
               </tr>
             ))}
           </tbody>
@@ -58,7 +69,7 @@ export function AllReview({ config, beers, players, answers }: {
         <div key={b.idx} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="row" style={{ gap: 8, alignItems: 'flex-start' }}>
             <Num n={b.idx} />
-            <div style={{ fontSize: 13, lineHeight: 1.4, paddingTop: 3 }}>{props.map((p) => show(p.key, b[p.key])).join(' · ')}</div>
+            <div style={{ fontSize: 13, lineHeight: 1.4, paddingTop: 3 }}>{props.map((p) => show(b, p.key)).join(' · ')}</div>
           </div>
           <div className="tbl-wrap">
             <table className="tbl">
@@ -69,7 +80,7 @@ export function AllReview({ config, beers, players, answers }: {
                   return (
                     <tr key={pl.id}>
                       <td className="who">{pl.name}</td>
-                      {props.map((p) => <Cell key={p.key} k={p.key} tip={a?.[p.key]} right={b[p.key]} showRight={false} />)}
+                      {props.map((p) => <Cell key={p.key} k={p.key} tip={a} right={b} showRight={false} />)}
                     </tr>
                   )
                 })}
