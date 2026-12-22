@@ -28,7 +28,7 @@ export const FLAVORS = [
   'Csokoládé', 'Narancs', 'Méz', 'Karamell', 'Kókusz', 'Keksz', 'Szilva', 'Meggy', 'Mangó', 'Kávé', 'Fahéj',
   'Chili', 'Vanília', 'Tonkabab', 'Barack', 'Málna', 'Gyömbér', 'Mogyoró', 'Mák', 'Lime', 'Mogyoróvaj',
   'Makadámdió', 'Juharszirup', 'Trópusi gyümölcsök', 'Alma', 'Dió', 'Chai latte', 'Kardamom', 'Banán', 'Eper',
-  'Áfonya', 'Füge',
+  'Áfonya', 'Füge','Sajttorta','Mandula',
 ]
 
 export const ROUND_COLORS = [
