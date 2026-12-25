@@ -40,7 +40,12 @@ export const ROUND_COLORS = [
 export const MEDALS = ['/img/medal-gold.png', '/img/medal-silver.png', '/img/medal-bronze.png']
 
 export type PropCfg = { on: boolean; pts: number }
-export type GameConfig = Record<PropKey, PropCfg> & { countryScope: 'game' | 'all' }
+export type GameConfig = Record<PropKey, PropCfg> & {
+  countryScope: 'game' | 'all'
+  typeScope: 'game' | 'all'
+  /** a játékosok a lezárás után, a megosztásig módosíthatják a tippjeiket */
+  lateEdit: boolean
+}
 /** flavor: több íz is tartozhat egy sörhöz (és egy tipphez) */
 export type Beer = { country: string; brand: string; type: string; flavor: string[] }
 export type Answer = Partial<Beer>
@@ -54,9 +59,9 @@ export type Game = {
   published: boolean
   config: GameConfig
   /** flavorCounts[i]: az (i+1). sör ízeinek száma, ennyit választhat a játékos */
-  options: { countries: string[] | null; flavorCounts?: number[] }
+  options: { countries: string[] | null; types?: string[] | null; flavorCounts?: number[] }
 }
-export type Player = { id: string; game_id: string; name: string; created_at: string }
+export type Player = { id: string; game_id: string; name: string; created_at: string; editing?: boolean }
 export type RankRow = { player_id: string; name: string; score: number; hits: number; possible: number; rank: number }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -65,6 +70,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   type: { on: true, pts: 2 },
   flavor: { on: true, pts: 1 },
   countryScope: 'game',
+  typeScope: 'all',
+  lateEdit: false,
 }
 
 export const DEFAULT_BEERS: Beer[] = [
@@ -100,4 +107,12 @@ export function propText(b: Partial<Beer> | undefined, k: PropKey): string {
   if (k === 'flavor') return asFlavors(b.flavor).join(', ')
   const v = b[k] ?? ''
   return k === 'country' && v ? `${flagOf(v)} ${v}` : v
+}
+
+/** Ennyi íze van az adott sörnek: a játékos legfeljebb ennyit jelölhet. */
+export const flavorNeed = (game: Game, round: number) => Math.max(1, game.options.flavorCounts?.[round - 1] ?? 1)
+
+export function isComplete(game: Game, round: number, ans: Answer) {
+  return PROPS.every((p) => !propOn(game.config, p.key)
+    || (p.key === 'flavor' ? asFlavors(ans.flavor).length >= flavorNeed(game, round) : !!ans[p.key]))
 }

@@ -8,7 +8,7 @@ import { Toggle } from '../components/ui'
 export default function AdminSetup() {
   const nav = useNavigate()
   const last = store.lastSetup()
-  const [config, setConfig] = useState<GameConfig>(last?.config ?? DEFAULT_CONFIG)
+  const [config, setConfig] = useState<GameConfig>({ ...DEFAULT_CONFIG, ...last?.config })
   // a korábban mentett beállításban az íz még szöveg lehetett: csak a listában szereplő ízeket tartjuk meg
   const [beers, setBeers] = useState<Beer[]>(() =>
     last?.beers?.map((b) => ({ ...b, flavor: asFlavors(b.flavor).filter((f) => FLAVORS.includes(f)) })) ?? DEFAULT_BEERS)
@@ -79,9 +79,23 @@ export default function AdminSetup() {
                   <button type="button" aria-pressed={config.countryScope === 'all'} onClick={() => setConfig({ ...config, countryScope: 'all' })}>Teljes lista</button>
                 </div>
               )}
+              {p.key === 'type' && c.on && (
+                <div className="seg" role="group" aria-label="Választható típusok a játékosoknak">
+                  <button type="button" aria-pressed={config.typeScope === 'game'} onClick={() => setConfig({ ...config, typeScope: 'game' })}>Csak a játék típusai</button>
+                  <button type="button" aria-pressed={config.typeScope === 'all'} onClick={() => setConfig({ ...config, typeScope: 'all' })}>Teljes lista</button>
+                </div>
+              )}
             </div>
           )
         })}
+      </div>
+
+      <div className="card" style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 600, fontSize: 15 }}>Utólagos módosítás</div>
+          <div className="small" style={{ lineHeight: 1.4 }}>Az utolsó kör lezárása után, az eredmény megosztásáig a játékosok átrendezhetik és javíthatják a tippjeiket.</div>
+        </div>
+        <Toggle on={config.lateEdit} label="Utólagos módosítás" onChange={(v) => setConfig({ ...config, lateEdit: v })} />
       </div>
 
       <div className="between" style={{ padding: '4px 4px 0' }}>

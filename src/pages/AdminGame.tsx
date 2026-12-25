@@ -5,7 +5,7 @@ import { api, errorText, store } from '../lib/api'
 import { useGame } from '../lib/useGame'
 import { PROPS, ROUND_COLORS, propOn, propText } from '../lib/data'
 import type { Answer, Beer, RankRow } from '../lib/data'
-import { Check, Loading, Medal } from '../components/ui'
+import { Check, EditMark, Loading, Medal } from '../components/ui'
 import { AllReview } from '../components/Review'
 
 export default function AdminGame() {
@@ -19,6 +19,7 @@ export default function AdminGame() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [confirming, setConfirming] = useState(false)
 
   const status = game?.status
   useEffect(() => {
@@ -110,6 +111,9 @@ export default function AdminGame() {
     )
   }
 
+  const canEdit = game.config.lateEdit && !game.published
+  const editing = canEdit ? players.filter((p) => p.editing) : []
+
   return (
     <div className="screen">
       <div className="between" style={{ alignItems: 'center' }}>
@@ -117,6 +121,15 @@ export default function AdminGame() {
         <button type="button" className="btn sm" onClick={() => nav('/admin')}>+ Új játék</button>
       </div>
       <h1 className="h1">Eredmények</h1>
+      {canEdit && players.length > 0 && (
+        <div className="card" style={{ padding: 18 }}>
+          <div className="between"><div className="h2" style={{ fontSize: 17 }}>Utólagos módosítás</div><div className="small" role="status">{editing.length ? `${editing.length} játékos módosít` : 'Senki sem módosít'}</div></div>
+          <div className="chips">
+            {players.map((p) => <span key={p.id} className={'pill ' + (p.editing ? 'editing' : 'ok')}>{p.editing ? <EditMark /> : <Check done />}{p.name}{p.editing && ' módosít…'}</span>)}
+          </div>
+          <div className="small">Amíg nem osztod meg az eredményt, a játékosok módosíthatnak, így a sorrend még változhat.</div>
+        </div>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {ranking.map((p) => (
           <div key={p.player_id} className="rank-row">
@@ -138,7 +151,13 @@ export default function AdminGame() {
       <div className="spacer" />
       {game.published
         ? <div className="btn" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ok-bg)', color: 'var(--ok-ink)' }}>Megosztva a játékosokkal ✓</div>
-        : <button type="button" className="btn" disabled={busy} onClick={() => act(() => api.publish(code, token))}>Eredmény megosztása a játékosokkal</button>}
+        : confirming && editing.length > 0
+          ? <div className="card" role="alert">
+              <div style={{ fontSize: 14, lineHeight: 1.45 }}><b>{editing.map((p) => p.name).join(', ')}</b> még módosít. Ha most megosztod az eredményt, a nem mentett módosítások nem számítanak bele.</div>
+              <button type="button" className="btn red" disabled={busy} onClick={() => act(() => api.publish(code, token))}>Megosztom így is</button>
+              <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>Megvárom</button>
+            </div>
+        : <button type="button" className="btn" disabled={busy} onClick={() => (editing.length ? setConfirming(true) : act(() => api.publish(code, token)))}>Eredmény megosztása a játékosokkal</button>}
     </div>
   )
 }

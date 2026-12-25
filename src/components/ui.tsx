@@ -76,6 +76,10 @@ export function Check({ done }: { done: boolean }) {
   )
 }
 
+export function EditMark() {
+  return <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l.7-3 7.6-7.6a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2l-7.6 7.6z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
+}
+
 export function Loading({ text = 'Betöltés…' }: { text?: string }) {
   return <div className="screen center"><Mug /><p className="lead">{text}</p></div>
 }

@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   last_round: 'Ez volt az utolsó sör.',
   beer_count: '2 és 10 közötti számú sört adj meg.',
   too_many_flavors: 'Ennél a sörnél ennyi ízt nem jelölhetsz be.',
+  edit_locked: 'A tippeket már nem lehet módosítani.',
 }
 
 export function errorText(e: unknown): string {
@@ -40,6 +41,12 @@ export const api = {
     rpc<{ complete: boolean }>('submit_answer', { p_player: player, p_secret: secret, p_round: round, p_answer: answer }),
   myAnswer: (player: string, secret: string, round: number) =>
     rpc<Answer>('my_answer', { p_player: player, p_secret: secret, p_round: round }),
+  myAnswers: (player: string, secret: string) =>
+    rpc<Beer[]>('my_answers', { p_player: player, p_secret: secret }),
+  setEditing: (player: string, secret: string, on: boolean) =>
+    rpc<void>('set_editing', { p_player: player, p_secret: secret, p_on: on }),
+  saveEdit: (player: string, secret: string, answers: Answer[]) =>
+    rpc<void>('save_edit', { p_player: player, p_secret: secret, p_answers: answers }),
   adminAnswers: (code: string, token: string) =>
     rpc<(Answer & { player_id: string; round: number })[]>('admin_answers', { p_code: code, p_token: token }),
   myReview: (player: string, secret: string) =>
@@ -64,14 +71,24 @@ export const api = {
   },
 }
 
+export type PlayerAuth = { player_id: string; secret: string; name: string }
+/** Utólagos módosítás közben egy tipp; az id csak a kártyát azonosítja, a sör sorszáma a listabeli hely. */
+export type DraftItem = { id: number; ans: Answer }
+
 export const store = {
   adminToken: (code: string) => localStorage.getItem('admin:' + code.toUpperCase()),
   setAdminToken: (code: string, token: string) => localStorage.setItem('admin:' + code.toUpperCase(), token),
-  player: (code: string): { player_id: string; secret: string; name: string } | null => {
+  player: (code: string): PlayerAuth | null => {
     try { return JSON.parse(localStorage.getItem('player:' + code.toUpperCase()) || 'null') } catch { return null }
   },
-  setPlayer: (code: string, p: { player_id: string; secret: string; name: string }) =>
+  setPlayer: (code: string, p: PlayerAuth) =>
     localStorage.setItem('player:' + code.toUpperCase(), JSON.stringify(p)),
+  /** Még el nem mentett utólagos módosítás, hogy egy oldalfrissítés ne dobja el. */
+  draft: (code: string): DraftItem[] | null => {
+    try { return JSON.parse(localStorage.getItem('draft:' + code.toUpperCase()) || 'null') } catch { return null }
+  },
+  setDraft: (code: string, d: DraftItem[] | null) =>
+    d ? localStorage.setItem('draft:' + code.toUpperCase(), JSON.stringify(d)) : localStorage.removeItem('draft:' + code.toUpperCase()),
   lastSetup: (): { config: GameConfig; beers: Beer[] } | null => {
     try { return JSON.parse(localStorage.getItem('lastSetup') || 'null') } catch { return null }
   },

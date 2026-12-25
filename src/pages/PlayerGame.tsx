@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, errorText, store } from '../lib/api'
+import type { PlayerAuth } from '../lib/api'
 import { useGame } from '../lib/useGame'
-import { COUNTRIES, FLAVORS, PROPS, ROUND_COLORS, TYPES, asFlavors, propOn, propText } from '../lib/data'
+import { PROPS, ROUND_COLORS, isComplete, propOn, propText } from '../lib/data'
 import type { Answer, Beer, Game, RankRow } from '../lib/data'
 import { BeerCan, Confetti, Loading, Medal, Mug } from '../components/ui'
 import { MyReview } from '../components/Review'
+import { Questions } from '../components/Questions'
+import { LateEdit } from '../components/LateEdit'
 
 export default function PlayerGame() {
   const code = (useParams().code ?? '').toUpperCase()
-  const { game, loading, missing } = useGame(code)
+  const { game, players, loading, missing, refresh } = useGame(code)
   const [me, setMe] = useState(() => store.player(code))
 
   if (loading) return <Loading />
@@ -32,10 +35,12 @@ export default function PlayerGame() {
     </div>
   )
   if (game.status === 'playing') return <Round key={game.current_round} game={game} me={me} />
-  return <End code={code} game={game} me={me} />
+  if (!game.published && game.config.lateEdit && players.some((p) => p.id === me.player_id && p.editing))
+    return <LateEdit game={game} me={me} onDone={refresh} />
+  return <End code={code} game={game} me={me} refresh={refresh} />
 }
 
-function Join({ code, onJoined }: { code: string; onJoined: (p: { player_id: string; secret: string; name: string }) => void }) {
+function Join({ code, onJoined }: { code: string; onJoined: (p: PlayerAuth) => void }) {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,9 +67,8 @@ function Join({ code, onJoined }: { code: string; onJoined: (p: { player_id: str
   )
 }
 
-function Round({ game, me }: { game: Game; me: { player_id: string; secret: string; name: string } }) {
+function Round({ game, me }: { game: Game; me: PlayerAuth }) {
   const r = game.current_round
-  const cfg = game.config
   const col = ROUND_COLORS[(r - 1) % ROUND_COLORS.length]
   const [ans, setAns] = useState<Answer>({})
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -88,18 +92,7 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
     }
   }
 
-  const countries = game.options.countries ? COUNTRIES.filter((c) => game.options.countries!.includes(c.name)) : COUNTRIES
-  const cSel = COUNTRIES.find((c) => c.name === ans.country)
-  // ennyi íze van a sörnek: a játékos legfeljebb ennyit jelölhet
-  const need = Math.max(1, game.options.flavorCounts?.[r - 1] ?? 1)
-  const myFlavors = asFlavors(ans.flavor)
-  const complete = PROPS.every((p) => !propOn(cfg, p.key) || (p.key === 'flavor' ? myFlavors.length >= need : !!ans[p.key]))
-  const pts = (k: keyof Beer) => `${cfg[k].pts} pont`
-  function toggleFlavor(f: string) {
-    if (myFlavors.includes(f)) return update({ flavor: myFlavors.filter((x) => x !== f) })
-    // ha már megvan a keret, egy íz kiválasztásakor egyesével a legelső választás esik ki
-    update({ flavor: need === 1 ? [f] : [...myFlavors.slice(myFlavors.length >= need ? 1 : 0), f] })
-  }
+  const complete = isComplete(game, r, ans)
 
   return (
     <div className="screen" style={{ gap: 18 }}>
@@ -111,43 +104,7 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
         <BeerCan num={r} bg={col.bg} fg={col.fg} height={250} />
       </div>
 
-      {cfg.country.on && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>Melyik ország?</h2><span className="small">{pts('country')}</span></div>
-          <div className="grid2">
-            {countries.map((c) => (
-              <button key={c.name} type="button" className="chip country" aria-pressed={ans.country === c.name}
-                onClick={() => update({ country: c.name, brand: ans.country === c.name ? ans.brand : '' })}>
-                <span className="flag">{c.flag}</span>{c.name}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {propOn(cfg, 'brand') && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>Melyik márka?</h2><span className="small">{pts('brand')}</span></div>
-          {!cSel
-            ? <div style={{ background: 'var(--soft)', borderRadius: 16, padding: 14, fontSize: 14, color: 'var(--muted)' }}>Előbb válassz országot, utána megjelennek a márkák.</div>
-            : <div className="chips">{cSel.brands.map((b) => <button key={b} type="button" className="chip" aria-pressed={ans.brand === b} onClick={() => update({ brand: b })}>{b}</button>)}</div>}
-        </section>
-      )}
-
-      {cfg.type.on && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>Milyen típus?</h2><span className="small">{pts('type')}</span></div>
-          <div className="chips">{TYPES.map((t) => <button key={t} type="button" className="chip" aria-pressed={ans.type === t} onClick={() => update({ type: t })}>{t}</button>)}</div>
-        </section>
-      )}
-
-      {cfg.flavor.on && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="between"><h2 className="h2" style={{ fontSize: 18 }}>{need > 1 ? `Melyik ${need} íz?` : 'Melyik íz?'}</h2><span className="small">{cfg.flavor.pts} pont / íz</span></div>
-          <div className="small" style={{ marginTop: -4 }}>{need > 1 ? `Ennek a sörnek ${need} íze van. Válassz ki ${need}-t (${myFlavors.length} / ${need}).` : 'Ennek a sörnek 1 íze van.'}</div>
-          <div className="chips">{FLAVORS.map((f) => <button key={f} type="button" className="chip" aria-pressed={myFlavors.includes(f)} onClick={() => toggleFlavor(f)}>{f}</button>)}</div>
-        </section>
-      )}
+      <Questions game={game} round={r} ans={ans} onChange={update} />
 
       <div role="status" style={{ borderRadius: 18, padding: '14px 16px', fontSize: 14, fontWeight: 500, lineHeight: 1.45,
         background: state === 'error' ? '#FFE1D8' : complete && state !== 'saving' ? 'var(--ok-bg)' : 'var(--soft)',
@@ -158,9 +115,17 @@ function Round({ game, me }: { game: Game; me: { player_id: string; secret: stri
   )
 }
 
-function End({ code, game, me }: { code: string; game: Game; me: { player_id: string; secret: string; name: string } }) {
+function End({ code, game, me, refresh }: { code: string; game: Game; me: PlayerAuth; refresh: () => Promise<void> }) {
   const [res, setRes] = useState<{ ranking: RankRow[]; beers: (Beer & { idx: number })[] } | null>(null)
   const [review, setReview] = useState<{ round: number; beer: Beer; answer: Beer }[] | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function startEdit() {
+    setBusy(true); setError('')
+    try { await api.setEditing(me.player_id, me.secret, true); await refresh() } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+
   useEffect(() => {
     if (!game.published) return
     api.results(code).then(setRes).catch(() => {})
@@ -179,9 +144,17 @@ function End({ code, game, me }: { code: string; game: Game; me: { player_id: st
           <BeerCan num="…" bg="#F6C453" fg="#2A1A10" height={200} />
           <div className="h2">Az eredményre várunk</div>
           <p className="lead" style={{ fontSize: 14 }}>A szervező hamarosan megosztja a helyezéseket.</p>
+          {game.config.lateEdit && !game.published && (
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+              <button type="button" className="btn" disabled={busy} onClick={startEdit}>Utólag módosítok</button>
+              <p className="small" style={{ margin: 0 }}>Az eredmény megosztásáig javíthatod és átrendezheted a tippjeidet.</p>
+              {error && <div className="err" role="alert">{error}</div>}
+            </div>
+          )}
         </div>
       ) : (
         <>
+          {store.draft(code) && <div className="err" role="status">A szervező közben megosztotta az eredményt, ezért a nem mentett módosításaid nem számítanak bele.</div>}
           {mine && (
             <div className="pop row" style={{ background: mine.rank === 1 ? '#FCE3B0' : '#fff', borderRadius: 30, padding: 22, gap: 16 }}>
               <Medal rank={mine.rank} size={96} />
