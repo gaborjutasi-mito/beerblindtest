@@ -56,4 +56,14 @@ Az admin sörönként egy vagy több ízt jelöl ki a listából. A játékos l�
 admin az „Ízek”-hez beállított (alapból 1), és egy találatnak számít. Mivel nem lehet több ízt jelölni,
 mint ahány a sörnek van, a „mindent bejelölök” stratégia nem működik.
 
-> Frissítéskor futtasd le a Supabase SQL Editorban a `0004_multi_flavor.sql` migrációt is.
+## Választható országok és típusok
+Az országnál és a típusnál az admin beállíthatja, hogy a játékosok a teljes listából vagy csak a játékban
+szereplő értékekből választhassanak.
+
+## Utólagos módosítás
+Ha az admin a beállításoknál bekapcsolja, a játékosok a verseny lezárása után, az eredmény megosztásáig
+átrendezhetik (húzással) és javíthatják a tippjeiket. Az admin látja, ki módosít éppen. Megosztáskor mindig a
+legutóbb elmentett tippek számítanak; a félbehagyott, nem mentett módosítás elvész.
+
+> Frissítéskor futtasd le a Supabase SQL Editorban a `0004_multi_flavor.sql`, majd a
+> `0005_type_scope_late_edit.sql` migrációt is.
