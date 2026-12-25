@@ -5,15 +5,20 @@
 -- így a „mindent bejelölök” nem éri meg (és nem is lehetséges).
 
 -- ---------------------------------------------------------------- oszlopok: text -> text[]
-alter table public.beers   alter column flavor drop default;
-alter table public.beers   alter column flavor type text[]
-  using case when btrim(flavor) = '' then '{}'::text[] else array[btrim(flavor)] end;
-alter table public.beers   alter column flavor set default '{}';
-
-alter table public.answers alter column flavor drop default;
-alter table public.answers alter column flavor type text[]
-  using case when btrim(flavor) = '' then '{}'::text[] else array[btrim(flavor)] end;
-alter table public.answers alter column flavor set default '{}';
+-- Csak akkor alakít át, ha az oszlop még szöveg, így a fájl többször is biztonságosan futtatható.
+do $$
+declare t text;
+begin
+  foreach t in array array['beers', 'answers'] loop
+    if (select data_type from information_schema.columns
+         where table_schema = 'public' and table_name = t and column_name = 'flavor') = 'text' then
+      execute format('alter table public.%I alter column flavor drop default', t);
+      execute format($f$alter table public.%I alter column flavor type text[]
+        using case when btrim(flavor) = '' then '{}'::text[] else array[btrim(flavor)] end$f$, t);
+    end if;
+    execute format($f$alter table public.%I alter column flavor set default '{}'$f$, t);
+  end loop;
+end $$;
 
 -- ---------------------------------------------------------------- segédfüggvények
 -- jsonb tömb (vagy régi szöveg) -> tisztított, ismétlés nélküli íz lista (max. 12 db, egyenként max. 60 karakter)
