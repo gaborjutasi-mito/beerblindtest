@@ -21,7 +21,7 @@ export const COUNTRIES: { name: string; flag: string; brands: string[] }[] = [
   { name: 'Egyesült Királyság', flag: '🇬🇧', brands: ['Hobgoblin', "Fuller's", 'Newcastle', 'Guinness', 'BrewDog', "Tennent's", 'Belhaven', 'Iron Maiden'] },
 ]
 
-export const TYPES = ['Lager', 'Pils', 'Ale', 'IPA', 'APA', 'Stout', 'Porter', 'Sour', 'Brown lager', 'Belga', 'Märzen', 'Helles']
+export const TYPES = ['Lager', 'Pils', 'Ale', 'IPA', 'Double IPA', 'APA', 'Stout', 'Porter', 'Bock', 'Double Bock', 'Sour', 'Brown lager', 'Belga', 'Märzen', 'Helles', 'Barleywine']
 
 /** Választható ízek (az Excel „Ízek” lapja). Az admin ezekből rendel többet egy sörhöz, a játékos ezekből tippel. */
 export const FLAVORS = [
